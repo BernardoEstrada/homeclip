@@ -1,0 +1,54 @@
+# Homeclip with SQLite, exposed directly on a port. The simplest setup.
+#
+#   mkdir -p data secrets
+#   sudo chown 1000:1000 data                      # the app runs as uid 1000 (see README → Data folder permissions)
+#   openssl rand -base64 48 > secrets/session_secret
+#   openssl rand -base64 18 > secrets/admin_password   # first admin's password
+#   docker compose up -d
+#
+# Database and icons live in ./data. Back up that folder.
+# Note: iOS only installs profiles downloaded over HTTPS from a trusted host in normal use; put this
+# behind a TLS proxy (see ../traefik) for family devices.
+name: homeclip
+
+services:
+  homeclip:
+    image: ghcr.io/bernardoestrada/homeclip:latest
+    container_name: homeclip
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./data:/data
+    secrets:
+      - session_secret
+      - admin_password
+    environment:
+      # --- Required ---
+      PUBLIC_URL: http://localhost:3000 # how people reach the app (cookies, OIDC redirect)
+      SESSION_SECRET__FILE: /run/secrets/session_secret
+
+      # --- Identity ---
+      SERVICE_NAME: Homeclip
+
+      # --- Storage ---
+      DATA_DIR: /data # SQLite at /data/homeclip.db, icons at /data/icons
+
+      # --- Sessions ---
+      SESSION_TTL_DAYS: 30
+      COOKIE_SECURE: auto # Secure cookies when PUBLIC_URL is https
+      TRUST_PROXY: 'false' # exposed directly, no reverse proxy
+
+      # --- Sign-in ---
+      ADMIN_USERNAME: admin # created on first start
+      ADMIN_PASSWORD__FILE: /run/secrets/admin_password
+      PASSWORD_LOGIN_ENABLED: 'true'
+
+      TZ: Etc/UTC
+      LOG_LEVEL: log
+
+secrets:
+  session_secret:
+    file: ./secrets/session_secret
+  admin_password:
+    file: ./secrets/admin_password

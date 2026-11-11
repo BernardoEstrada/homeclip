@@ -1,0 +1,69 @@
+# Homeclip with SQLite behind an existing Traefik (HTTPS terminated by Traefik).
+#
+#   mkdir -p data secrets
+#   sudo chown 1000:1000 data                      # the app runs as uid 1000 (see README → Data folder permissions)
+#   openssl rand -base64 48 > secrets/session_secret
+#   openssl rand -base64 18 > secrets/admin_password
+#   docker compose up -d
+#
+# Change the hostname, the entrypoint/certresolver names and the network to match your Traefik.
+# For Postgres, add the postgres service and DATABASE_URL from ../postgres/compose.yml.
+name: homeclip
+
+services:
+  homeclip:
+    image: ghcr.io/bernardoestrada/homeclip:latest
+    container_name: homeclip
+    restart: unless-stopped
+    # No ports: Traefik reaches the container over the shared network.
+    volumes:
+      - ./data:/data
+    secrets:
+      - session_secret
+      - admin_password
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: proxy
+      traefik.http.routers.homeclip.rule: Host(`homeclip.example.com`)
+      traefik.http.routers.homeclip.entrypoints: websecure
+      traefik.http.routers.homeclip.tls.certresolver: letsencrypt
+      traefik.http.services.homeclip.loadbalancer.server.port: '3000'
+    environment:
+      # --- Required ---
+      PUBLIC_URL: https://homeclip.example.com
+      SESSION_SECRET__FILE: /run/secrets/session_secret
+
+      # --- Reverse proxy ---
+      # Trust X-Forwarded-* from Traefik so client IPs (login rate limits) are right.
+      # "true" is fine when only Traefik can reach the container; otherwise use its network CIDR.
+      TRUST_PROXY: 'true'
+      COOKIE_SECURE: auto
+
+      SERVICE_NAME: Homeclip
+      DATA_DIR: /data
+      SESSION_TTL_DAYS: 30
+
+      # --- Sign-in ---
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD__FILE: /run/secrets/admin_password
+      PASSWORD_LOGIN_ENABLED: 'true'
+      # Single sign-on (optional), e.g. VoidAuth. Redirect URI: https://homeclip.example.com/api/auth/oidc/callback
+      # Only existing users can sign in; they're matched by verified email (set it on the user).
+      # OIDC_ISSUER: https://auth.example.com
+      # OIDC_CLIENT_ID: homeclip
+      # OIDC_CLIENT_SECRET__FILE: /run/secrets/oidc_client_secret
+      # OIDC_BUTTON_LABEL: VoidAuth
+
+      TZ: Etc/UTC
+      LOG_LEVEL: log
+
+secrets:
+  session_secret:
+    file: ./secrets/session_secret
+  admin_password:
+    file: ./secrets/admin_password
+
+networks:
+  default:
+    name: proxy
+    external: true

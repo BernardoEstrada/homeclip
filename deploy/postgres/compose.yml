@@ -1,0 +1,64 @@
+# Homeclip with a bundled Postgres.
+#
+#   mkdir -p data secrets
+#   sudo chown 1000:1000 data                      # the app runs as uid 1000 (see README → Data folder permissions)
+#   openssl rand -base64 48 > secrets/session_secret
+#   openssl rand -base64 18 > secrets/admin_password
+#   echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env   # hex so it's safe inside the database URL
+#   docker compose up -d
+#
+# Postgres holds the data; icon files still live in ./data/icons. Back up both.
+name: homeclip
+
+services:
+  homeclip:
+    image: ghcr.io/bernardoestrada/homeclip:latest
+    container_name: homeclip
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./data:/data
+    secrets:
+      - session_secret
+      - admin_password
+    environment:
+      PUBLIC_URL: http://localhost:3000
+      SESSION_SECRET__FILE: /run/secrets/session_secret
+      DATABASE_URL: postgres://homeclip:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/homeclip
+      MIGRATE_ON_START: 'true'
+      DATA_DIR: /data
+      SERVICE_NAME: Homeclip
+      TRUST_PROXY: 'false'
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD__FILE: /run/secrets/admin_password
+      TZ: Etc/UTC
+      LOG_LEVEL: log
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: homeclip-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: homeclip
+      POSTGRES_USER: homeclip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U homeclip -d homeclip']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+secrets:
+  session_secret:
+    file: ./secrets/session_secret
+  admin_password:
+    file: ./secrets/admin_password
+
+volumes:
+  pgdata:

@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+apps/server/client
+data
+.git
+.github
+.playwright-mcp
+.env
+.env.*
+**/test-results
+**/playwright-report
+docs
+*.md
+!apps/**/*.md

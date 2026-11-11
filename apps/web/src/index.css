@@ -1,0 +1,15 @@
+/* Design-system CSS first: it ships compiled utilities, and ours must come later to win. */
+@import "@bernardoestrada/design-system/styles";
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+}
+/* Scan the design system's components for the classes they use. */
+@source "../../../node_modules/@bernardoestrada/design-system/dist";
+
+html, body, #root { min-height: 100%; }
+body { background: var(--color-base-200); }
+
+/* Room for the sticky install bar and the iOS home indicator. */
+.safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }

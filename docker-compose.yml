@@ -1,0 +1,56 @@
+# Homeclip for development: builds the image locally. Postgres is optional:
+#   docker compose up -d --build              → SQLite in ./data
+#   docker compose --profile postgres up -d   → also starts Postgres (set DATABASE_URL in .env, see .env.example)
+# Building needs NODE_AUTH_TOKEN (read:packages) for @bernardoestrada/design-system: export NODE_AUTH_TOKEN=$(gh auth token)
+name: homeclip
+
+services:
+  app:
+    image: ghcr.io/${GHCR_OWNER:-bernardoestrada}/homeclip:${HOMECLIP_TAG:-latest}
+    build:
+      context: .
+      secrets: [npm_token]
+    restart: unless-stopped
+    ports:
+      - "${HOMECLIP_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+      # Secrets can come from files instead of plain env vars (X__FILE or FILE__X).
+      SESSION_SECRET__FILE: /run/secrets/session_secret
+    secrets:
+      - session_secret
+    volumes:
+      - ./data:/data
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: [postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: homeclip
+      POSTGRES_USER: homeclip
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homeclip -d homeclip"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+secrets:
+  session_secret:
+    file: ./secrets/session_secret
+  postgres_password:
+    file: ./secrets/postgres_password
+  # Only used when building the image locally (docker compose build).
+  npm_token:
+    environment: NODE_AUTH_TOKEN
+
+volumes:
+  pgdata:
