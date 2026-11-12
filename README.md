@@ -79,7 +79,7 @@ Every variable is listed with its default in [`.env.example`](.env.example). Any
 
 ### Data folder permissions
 
-The app runs as uid **1000**. If Docker creates `./data` for you, it's owned by root, and SQLite fails with `SQLITE_CANTOPEN` / `ConnectionFailed(... 14)`. Fix it with `sudo chown 1000:1000 data`, or use a named volume.
+The app runs as uid **1000**. If Docker creates `./data` for you, it's owned by root, and Homeclip refuses to start with `DATA_DIR "/data" is not writable by uid:gid 1000:1000` (older versions only showed SQLite's `ConnectionFailed(... 14)`). Fix it with `sudo chown 1000:1000 data`, or use a named volume.
 
 ### Behind a reverse proxy
 

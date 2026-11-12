@@ -92,7 +92,7 @@ The UI uses `@bernardoestrada/design-system` (GitHub Packages, repo `~/Repos/des
 - **Controlled inputs backed by async mutations flicker.** Keep local state for instant UI (see `HomePage` `local` selection). The Playwright test caught this.
 - **Profile download** must be a navigation (`window.location.assign`), not `fetch`, so Safari hands the file to iOS Settings.
 - **Dev mode lazy chunks** take a few seconds the first time. A blank spinner on `/admin/*` right after `yarn dev` isn't a bug.
-- **Data folder permissions.** The container runs as uid 1000. A bind mount Docker created is owned by root, which gives SQLite `ConnectionFailed(... 14)`. Fix it with `chown 1000:1000` or `user:`. It's documented in the README.
+- **Data folder permissions.** The container runs as uid 1000. A bind mount Docker created is owned by root, Since v0.1.1 `main.ts` checks this before Nest starts (`common/data-dir.ts`) and prints the fix. Fix it with `chown 1000:1000` or `user:`. It's documented in the README.
 - **The iOS web-clip payload takes exactly one `Icon`.** Dark or tinted variants are impossible. iOS darkens some icons automatically, by its own rules (it works for Appa and Portainer, not Seerr). Don't promise per-appearance icons.
 - **App Store apps** can only be linked ("suggested app"). Installing them needs MDM. The owner is removing FleetDM, so don't propose MDM.
 - **iOS installs profiles only over HTTPS.** Profiles are unsigned ("Not Signed" on iOS).
@@ -107,7 +107,6 @@ The UI uses `@bernardoestrada/design-system` (GitHub Packages, repo `~/Repos/des
 
 ## Backlog (not built yet)
 
-- **Startup check for `/data`:** fail with a clear message when `/data` isn't writable, instead of SQLite error 14.
 - **Clip order inside a bundle:** drag to reorder in the bundle editor. Order is stored in `bundle_clips.position` but there's no reorder UI.
 - **Pending updates in the admin Users list:** show who has "Updates available" (the fingerprint is already computed per user).
 - **Optional icon warning:** warn in the editor that iOS may not auto-darken some icons.

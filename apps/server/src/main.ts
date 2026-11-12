@@ -7,12 +7,15 @@ import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module.js';
 import { AuthService } from './auth/auth.service.js';
-import { type AppConfig, CONFIG } from './config/config.js';
+import { assertWritableDir } from './common/data-dir.js';
+import { type AppConfig, CONFIG, loadConfig } from './config/config.js';
 import { APP_VERSION } from './version.js';
 
 const LEVELS: LogLevel[] = ['error', 'warn', 'log', 'debug', 'verbose'];
 
 async function bootstrap() {
+  // Before Nest starts: icons (and SQLite) live in DATA_DIR, so a read-only mount must fail clearly.
+  assertWritableDir(loadConfig().dataDir);
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   const config = app.get<AppConfig>(CONFIG);
   app.useLogger(LEVELS.slice(0, LEVELS.indexOf(config.logLevel) + 1));
@@ -66,6 +69,6 @@ function securityHeaders(req: Request, res: Response, next: NextFunction) {
 }
 
 bootstrap().catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err instanceof Error ? `Homeclip could not start:\n${err.message}` : err);
   process.exit(1);
 });

@@ -155,4 +155,4 @@ Out of scope: MCP, API tokens, plugin, profile signing, Fleet/MDM push (incl. in
 11. **Self-service profile** (added later): users edit their display name and email in `/settings` (`PATCH /api/auth/profile`). A self-entered email is stored as unverified (`users.email_verified = false`) and SSO never matches it, so nobody can claim another person's SSO identity. Admin-set emails are verified.
 12. **Theme picker** (added later): `/settings` uses the design system's new `ThemePicker` (0.8.x) instead of only a light/dark toggle.
 13. **Profile preview for users** (added later): the home page's install bar has a preview button. The admin Users list has a preview button on each row.
-
+14. **Startup check** (v0.1.1): before Nest starts, the server checks that `DATA_DIR` can be created and written (a probe file). If not, it exits with a message naming the uid:gid and the `chown` fix, instead of SQLite's `ConnectionFailed(... 14)`.
