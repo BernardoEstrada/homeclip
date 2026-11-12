@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Post, Query, Req, Res } from '@nestjs/common';
-import { changePasswordSchema, loginSchema } from '@homeclip/shared';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { changePasswordSchema, loginSchema, updateProfileSchema } from '@homeclip/shared';
 import type { Request, Response } from 'express';
 import { AllowPendingPassword, Auth, type AuthContext, Public, ZodPipe } from '../common/http.js';
 import { type AppConfig, CONFIG } from '../config/config.js';
@@ -60,6 +60,11 @@ export class AuthController {
   ) {
     this.loginLimiter.consume(`pw:${auth.user.id}`);
     await this.users.changePassword(auth.user, body.currentPassword, body.newPassword, auth.sessionId);
+  }
+
+  @Patch('profile')
+  updateProfile(@Auth() auth: AuthContext, @Body(new ZodPipe(updateProfileSchema)) body: { displayName?: string; email?: string | null }) {
+    return this.users.updateProfile(auth.user, body);
   }
 
   @Get('oidc/start')

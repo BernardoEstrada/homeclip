@@ -17,6 +17,11 @@ export const passwordSchema = z.string().min(8, 'At least 8 characters.').max(20
 export const loginSchema = z.object({ login: z.string().trim().min(1).max(200), password: z.string().min(1).max(200) });
 export const changePasswordSchema = z.object({ currentPassword: z.string().max(200).optional(), newPassword: passwordSchema });
 
+export const updateProfileSchema = z.object({
+  displayName: z.string().trim().min(1, 'Required.').max(80).optional(),
+  email: z.email().trim().toLowerCase().nullable().optional(),
+});
+
 export const createUserSchema = z.object({
   username: usernameSchema,
   displayName: z.string().trim().max(80).optional(),

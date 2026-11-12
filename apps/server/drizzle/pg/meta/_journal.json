@@ -8,6 +8,13 @@
       "when": 1794438436612,
       "tag": "0000_outstanding_khan",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794442745638,
+      "tag": "0001_classy_silverclaw",
+      "breakpoints": true
     }
   ]
 }

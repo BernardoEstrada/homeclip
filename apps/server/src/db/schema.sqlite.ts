@@ -8,6 +8,8 @@ export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   username: text('username').notNull().unique(),
   email: text('email').unique(),
+  /** Set by an admin (trusted for SSO matching) vs. self-entered (not trusted). Existing rows were admin-set. */
+  emailVerified: bool('email_verified').notNull().default(true),
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash'),
   isAdmin: bool('is_admin').notNull().default(false),

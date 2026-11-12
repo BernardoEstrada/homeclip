@@ -175,3 +175,37 @@ test('a suggested native app replaces the web clip by default', async ({ page, r
   expect(xml).toContain('seerr.example.com');
   await expect(page.getByRole('heading', { name: 'Also get these apps' })).toBeVisible();
 });
+
+test('settings: edit your profile and pick a theme', async ({ page }) => {
+  await login(page.request, { login: 'ana', password: 'ana-password-1' });
+  await page.goto('/settings');
+  await page.getByLabel('Display name').fill('Ana Banana');
+  await page.getByLabel('Email').fill('ana@example.com');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Profile saved.')).toBeVisible();
+  const me = await (await page.request.get('/api/auth/me')).json();
+  expect(me.user).toMatchObject({ displayName: 'Ana Banana', email: 'ana@example.com', emailVerified: false });
+
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await page.getByRole('button', { name: /Command/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'command-dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'command-dark');
+});
+
+test('profile preview: users see their own, admins see anyone', async ({ page, request }) => {
+  await login(page.request, { login: 'ana', password: 'ana-password-1' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Preview profile' }).click();
+  await expect(page.getByRole('heading', { name: 'Profile preview' })).toBeVisible();
+  await expect(page.locator('pre')).toContainText('<string>dev.berest.homeclip.ana</string>');
+  await expect(page.getByRole('link', { name: 'Download .mobileconfig' })).toHaveAttribute('href', '/api/me/profile?download=1');
+
+  await login(request);
+  const users = await (await request.get('/api/admin/users')).json();
+  const ana = users.find((u: { username: string }) => u.username === 'ana');
+  const raw = await request.get(`/api/admin/users/${ana.id}/profile?download=1`);
+  expect(raw.headers()['content-type']).toContain('application/x-apple-aspen-config');
+  expect(await raw.text()).toContain('Homeclip (Ana Banana)');
+  expect((await page.request.get(`/api/admin/users/${ana.id}/profile`)).status()).toBe(403);
+});

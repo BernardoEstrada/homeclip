@@ -1,9 +1,10 @@
 import { Alert, Badge, Button, ChipGroup, Input, Loading, Modal, Toggle, useToast } from '@bernardoestrada/design-system';
-import { Copy, Download, Eye, FileCode, KeyRound, Pencil, Plus } from '@bernardoestrada/design-system/icons';
+import { Copy, Eye, FileCode, KeyRound, Pencil, Plus } from '@bernardoestrada/design-system/icons';
 import type { AdminUser, Catalog, SubjectGrants, TempPasswordResult } from '@homeclip/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ClipIcon } from '../../components/ClipIcon';
+import { ProfilePreview } from '../../components/ProfilePreview';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { Avatar } from '../../components/Layout';
 import { api, errorText } from '../../lib/api';
@@ -17,6 +18,7 @@ export function UsersPage() {
   const groups = useGroups();
   const [editing, setEditing] = useState<AdminUser | 'new' | null>(null);
   const [created, setCreated] = useState<TempPasswordResult | null>(null);
+  const [previewing, setPreviewing] = useState<AdminUser | null>(null);
   const groupName = new Map((groups.data ?? []).map((g) => [g.id, g.name]));
 
   return (
@@ -39,12 +41,8 @@ export function UsersPage() {
       ) : (
         <ul className="grid gap-2 md:grid-cols-2">
           {users.data.map((u) => (
-            <li key={u.id}>
-              <button
-                type="button"
-                onClick={() => setEditing(u)}
-                className="flex w-full items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 text-left transition hover:border-primary/50"
-              >
+            <li key={u.id} className="flex items-stretch gap-1 rounded-box border border-base-300 bg-base-100 transition hover:border-primary/50">
+              <button type="button" onClick={() => setEditing(u)} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left">
                 <Avatar name={u.displayName} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
@@ -60,9 +58,25 @@ export function UsersPage() {
                 </span>
                 <Pencil className="size-4 opacity-40" />
               </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm my-auto mr-2"
+                onClick={() => setPreviewing(u)}
+                aria-label={`Preview ${u.displayName}'s profile`}
+                title="Preview profile"
+              >
+                <FileCode className="size-4" />
+              </button>
             </li>
           ))}
         </ul>
+      )}
+      {previewing && (
+        <ProfilePreview
+          src={`/api/admin/users/${previewing.id}/profile`}
+          description={`What ${previewing.displayName}'s current selection installs.`}
+          onClose={() => setPreviewing(null)}
+        />
       )}
       {editing === 'new' && <CreateUserModal onClose={() => setEditing(null)} onCreated={setCreated} />}
       {editing && editing !== 'new' && <EditUserModal user={editing} onClose={() => setEditing(null)} onPassword={setCreated} />}
@@ -262,7 +276,9 @@ function EditUserModal({ user, onClose, onPassword }: { user: AdminUser; onClose
         They get a new temporary password and are signed out everywhere.
       </ConfirmModal>
       {preview === 'catalog' && <CatalogPreview user={user} onClose={() => setPreview(null)} />}
-      {preview === 'profile' && <ProfilePreview user={user} onClose={() => setPreview(null)} />}
+      {preview === 'profile' && (
+        <ProfilePreview src={`/api/admin/users/${user.id}/profile`} description={`What ${user.displayName}'s current selection installs.`} onClose={() => setPreview(null)} />
+      )}
     </Modal>
   );
 }
@@ -289,41 +305,6 @@ function CatalogPreview({ user, onClose }: { user: AdminUser; onClose: () => voi
           </ul>
           {!catalog.data.clips.length && <p className="text-sm opacity-60">Nothing is shared with them.</p>}
         </>
-      )}
-    </Modal>
-  );
-}
-
-function ProfilePreview({ user, onClose }: { user: AdminUser; onClose: () => void }) {
-  const xml = useQuery({
-    queryKey: ['admin', 'users', user.id, 'profile'],
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/users/${user.id}/profile`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      return res.text();
-    },
-  });
-  // Long base64 icon blobs make the XML unreadable; fold them for display.
-  const shown = xml.data?.replace(/<data>\n[\s\S]*?<\/data>/g, (m) => `<data>… ${Math.round((m.length * 3) / 4 / 1024)} KB icon …</data>`);
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Profile preview"
-      className="max-w-3xl"
-      actions={
-        <a className="btn btn-primary" href={`/api/admin/users/${user.id}/profile?download=1`}>
-          <Download className="size-4" /> Download .mobileconfig
-        </a>
-      }
-    >
-      <p className="mb-2 text-sm opacity-70">What {user.displayName}'s current selection installs. Icons are folded.</p>
-      {xml.error ? (
-        <Alert variant="error">{errorText(xml.error)}</Alert>
-      ) : !shown ? (
-        <Loading />
-      ) : (
-        <pre className="max-h-[60vh] overflow-auto rounded-box bg-base-200 p-3 text-xs leading-relaxed">{shown}</pre>
       )}
     </Modal>
   );

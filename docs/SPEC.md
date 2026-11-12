@@ -100,7 +100,7 @@ Implemented as a pure `visibleClipIds(user, grants, bundles, memberships)` funct
   - Top level: `ConsentText.default`, `PayloadDisplayName` = settings `profileName` (default "Homeclip — <displayName>"), `PayloadIdentifier` = `<settings.identifierPrefix>.<username>`, `PayloadOrganization` = settings `organization` (default "Berni"), `PayloadUUID` = user's `profileUuid`, `PayloadRemovalDisallowed` false, `PayloadType` Configuration, `PayloadVersion` 1.
   - Per clip: `FullScreen`, `Icon` (base64 of the 512 PNG), `IgnoreManifestScope` true, `IsRemovable`, `Label`, `PayloadDescription`, `PayloadDisplayName` "Web Clip (<name>)", `PayloadIdentifier` = `<profile identifier>.<clip slug>`, `PayloadOrganization`, `PayloadType` `com.apple.webClip.managed`, `PayloadUUID` = clip `payloadUuid`, `PayloadVersion` 1, `Precomposed` false, `URL`.
 - Unsigned (signing out of scope).
-- Admin can **preview** any user's profile (raw XML view + download) from the Users page.
+- **Preview / raw:** users preview their own profile from the home page (`GET /api/me/profile`, `?download=1` for the file); admins preview anyone's from the Users list or editor (`GET /api/admin/users/:id/profile`).
 
 ## 7. Settings (admin, stored in DB)
 `organization` ("Berni"), `consentText` ("Choose 'Install' and enter passcode if prompted."), `profileName` template, `profileDescription` ("Turn any website into an app on your home screen"), `identifierPrefix` (default `dev.berest.homeclip`).
@@ -112,6 +112,7 @@ Implemented as a pure `visibleClipIds(user, grants, bundles, memberships)` funct
 | `/login` | all | Username/password, "Sign in with SSO" when OIDC enabled |
 | `/change-password` | all | Forced on first sign-in |
 | `/` | user | Bundle chips (incl. All), clip list with icons + checkboxes, "changes since last install" banner, Install button |
+| `/settings` | all | Own display name and email, change password, theme picker (family + light/dark/system, per browser) |
 | `/admin/clips` | admin | List; create/edit dialog with icon upload + crop preview |
 | `/admin/bundles` | admin | List; edit name and clip membership (ordered) |
 | `/admin/users` | admin | List, create, reset password, admin flag, groups, direct grants, **preview profile** |
@@ -151,3 +152,7 @@ Out of scope: MCP, API tokens, plugin, profile signing, Fleet/MDM push (incl. in
 8. **Profile description per clip:** a clip's `PayloadDescription` is its description when it has one, otherwise the profile description from settings.
 9. **API paths:** icons are `POST /api/icons` and `PATCH /api/icons/:id` (admin), with files at `GET /api/icons/file/<sha>.png` (any signed-in user). The download is `GET /api/profiles/<token>/<name>.mobileconfig`.
 10. **Suggested app** (§3.4) was added after the first build at the user's request: three optional clip columns, an `optIn` list on selections, and "Get these apps" in the UI. It doesn't change the profile format.
+11. **Self-service profile** (added later): users edit their display name and email in `/settings` (`PATCH /api/auth/profile`). A self-entered email is stored as unverified (`users.email_verified = false`) and SSO never matches it, so nobody can claim another person's SSO identity. Admin-set emails are verified.
+12. **Theme picker** (added later): `/settings` uses the design system's new `ThemePicker` (0.8.x) instead of only a light/dark toggle.
+13. **Profile preview for users** (added later): the home page's install bar has a preview button. The admin Users list has a preview button on each row.
+

@@ -1,11 +1,9 @@
 import { Dropdown } from '@bernardoestrada/design-system';
-import { Home, KeyRound, LogOut, Monitor, Moon, Shield, Sun } from '@bernardoestrada/design-system/icons';
-import { Appearance } from '@bernardoestrada/design-system';
+import { Home, LogOut, Settings, Shield } from '@bernardoestrada/design-system/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { keys, useMe, useMeta } from '../lib/queries';
-import { useTheme } from '../lib/theme';
 
 export function Layout() {
   return (
@@ -18,18 +16,11 @@ export function Layout() {
   );
 }
 
-const nextAppearance: Record<Appearance, Appearance> = {
-  [Appearance.SYSTEM]: Appearance.LIGHT,
-  [Appearance.LIGHT]: Appearance.DARK,
-  [Appearance.DARK]: Appearance.SYSTEM,
-};
-
 function Navbar() {
   const me = useMe();
   const meta = useMeta();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const theme = useTheme();
   const user = me.data;
 
   const logout = async () => {
@@ -38,7 +29,6 @@ function Navbar() {
     navigate('/login');
   };
 
-  const AppearanceIcon = theme.appearance === Appearance.LIGHT ? Sun : theme.appearance === Appearance.DARK ? Moon : Monitor;
   const navClass = ({ isActive }: { isActive: boolean }) => `btn btn-sm btn-ghost ${isActive ? 'btn-active' : ''}`;
 
   return (
@@ -68,12 +58,7 @@ function Navbar() {
             trigger={<Avatar name={user.displayName} />}
             items={[
               { label: <span className="font-semibold">{user.displayName}</span>, disabled: true },
-              {
-                label: `Theme: ${theme.appearance}`,
-                icon: <AppearanceIcon className="size-4" />,
-                onSelect: () => theme.setAppearance(nextAppearance[theme.appearance]),
-              },
-              { label: 'Change password', icon: <KeyRound className="size-4" />, onSelect: () => navigate('/change-password') },
+              { label: 'Settings', icon: <Settings className="size-4" />, onSelect: () => navigate('/settings') },
               { label: 'Sign out', icon: <LogOut className="size-4" />, onSelect: () => void logout().then(() => qc.removeQueries({ queryKey: keys.me })) },
             ]}
           />

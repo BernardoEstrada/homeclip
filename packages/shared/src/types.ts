@@ -9,6 +9,8 @@ export interface Me {
   username: string;
   displayName: string;
   email: string | null;
+  /** False when the user typed the email themselves; only verified emails are used for SSO. */
+  emailVerified: boolean;
   isAdmin: boolean;
   mustChangePassword: boolean;
 }

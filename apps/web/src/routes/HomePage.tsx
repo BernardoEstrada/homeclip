@@ -1,5 +1,6 @@
 import { Alert, Button, ChipGroup, Loading, Modal, useToast } from '@bernardoestrada/design-system';
-import { Download, Layers, RefreshCw, Smartphone } from '@bernardoestrada/design-system/icons';
+import { Download, FileCode, Layers, RefreshCw, Smartphone } from '@bernardoestrada/design-system/icons';
+import { ProfilePreview } from '../components/ProfilePreview';
 import { type Catalog, type ClipView, coveredClipIds, type InstallTicket, selectedClipIds, suggestedAppClipIds } from '@homeclip/shared';
 import { SuggestedAppCard, SuggestedAppHint } from '../components/SuggestedApp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ export function HomePage() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [installed, setInstalled] = useState<InstallTicket | null>(null);
+  const [previewing, setPreviewing] = useState(false);
 
   // Local copy so ticks respond instantly; the server copy catches up in the background.
   const [local, setLocal] = useState<Catalog['selection'] | null>(null);
@@ -179,12 +181,17 @@ export function HomePage() {
               {data.lastInstallAt ? `Last installed ${timeAgo(data.lastInstallAt)}` : 'Not installed on a device yet'}
             </div>
           </div>
+          <Button variant="ghost" shape="square" disabled={!count || save.isPending} onClick={() => setPreviewing(true)} aria-label="Preview profile" title="Preview profile">
+            <FileCode className="size-5" />
+          </Button>
           <Button size="lg" disabled={!count} loading={install.isPending} onClick={() => install.mutate()}>
             <Download className="size-5" />
             Install
           </Button>
         </div>
       </div>
+
+      {previewing && <ProfilePreview src="/api/me/profile" description="What Install puts on this device." onClose={() => setPreviewing(false)} />}
 
       <Modal open={!!installed} onClose={() => setInstalled(null)} title="Finish in Settings">
         <div className="flex gap-3">

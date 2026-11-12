@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@bernardoestrada/design-system": "0.7.1",
+    "@bernardoestrada/design-system": "0.8.1",
     "@homeclip/shared": "workspace:*",
     "@tanstack/react-query": "^5.0.0",
     "react": "^19.0.0",

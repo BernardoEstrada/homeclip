@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { useMe } from './lib/queries';
 import { ChangePasswordPage, LoginPage } from './routes/AuthPages';
 import { HomePage } from './routes/HomePage';
+import { SettingsPage as AccountSettingsPage } from './routes/SettingsPage';
 
 // The admin area (icon editor, tables) loads on demand; family members never download it.
 const AdminLayout = lazy(() => import('./routes/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })));
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: '/settings', element: <AccountSettingsPage /> },
           {
             path: '/admin',
             element: <RequireAuth admin />,

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import { type Selection, selectionSchema } from '@homeclip/shared';
 import type { Response } from 'express';
 import { Auth, type AuthContext, Public, ZodPipe } from '../common/http.js';
@@ -16,6 +16,19 @@ export class ProfilesController {
   @Put('me/selection')
   saveSelection(@Auth() auth: AuthContext, @Body(new ZodPipe(selectionSchema)) body: Selection) {
     return this.profiles.saveSelection(auth.user, body);
+  }
+
+  /** The profile your current selection produces, as text (or `?download=1` for the file). */
+  @Get('me/profile')
+  async preview(@Auth() auth: AuthContext, @Query('download') download: string | undefined, @Res() res: Response) {
+    const xml = await this.profiles.render(auth.user);
+    if (download === '1') {
+      res.setHeader('Content-Type', 'application/x-apple-aspen-config; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${await this.profiles.filename(auth.user)}"`);
+    } else {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    }
+    res.send(xml);
   }
 
   @Post('me/install')

@@ -2,7 +2,7 @@
 export const CSRF_HEADER = 'x-homeclip-request';
 
 /** First path segments the React app renders. */
-export const SPA_ROUTE_PREFIXES = ['login', 'change-password', 'admin'] as const;
+export const SPA_ROUTE_PREFIXES = ['login', 'change-password', 'settings', 'admin'] as const;
 
 /** The virtual bundle that means "every clip I can see". */
 export const ALL_BUNDLE = 'all';

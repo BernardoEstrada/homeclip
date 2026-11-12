@@ -180,9 +180,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@bernardoestrada/design-system@npm:0.7.1":
-  version: 0.7.1
-  resolution: "@bernardoestrada/design-system@npm:0.7.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40bernardoestrada%2Fdesign-system%2F0.7.1%2F29d15832ca5c248fc67d4eb5d169db3afe3e0407"
+"@bernardoestrada/design-system@npm:0.8.1":
+  version: 0.8.1
+  resolution: "@bernardoestrada/design-system@npm:0.8.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%40bernardoestrada%2Fdesign-system%2F0.8.1%2F2af040e2579872233c9a3865210e53bdc0997462"
   dependencies:
     "@lucide/lab": "npm:^0.7.0"
     lucide-react: "npm:^1.62.0"
@@ -190,7 +190,7 @@ __metadata:
   peerDependencies:
     react: ">=18"
     react-dom: ">=18"
-  checksum: 10c0/5ea860d90acdb7ec8fa1921b15d774e55c52aa7372968bd8607cce5931e74427d86fd416ae0cfb7e835c7fd10a90747e3571b9f80f5e6be6f481902d0620cf0b
+  checksum: 10c0/0e8f717882b1f35f19fdd34f6853a465c350eeec033dc95dadb12d600e108d07fe2d71e837275a38fd1494873ab5c78199384fdc8e9aadd002543436bdcbfcca
   languageName: node
   linkType: hard
 
@@ -939,7 +939,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@homeclip/web@workspace:apps/web"
   dependencies:
-    "@bernardoestrada/design-system": "npm:0.7.1"
+    "@bernardoestrada/design-system": "npm:0.8.1"
     "@homeclip/shared": "workspace:*"
     "@tailwindcss/vite": "npm:^4.0.0"
     "@tanstack/react-query": "npm:^5.0.0"

@@ -22,6 +22,7 @@ export const toMe = (u: UserRow): Me => ({
   username: u.username,
   displayName: u.displayName,
   email: u.email,
+  emailVerified: u.emailVerified,
   isAdmin: u.isAdmin,
   mustChangePassword: u.mustChangePassword,
 });
@@ -92,6 +93,8 @@ export class UsersService implements OnApplicationBootstrap {
       id: newId(),
       username: input.username,
       email,
+      // Emails set by an admin (or the bootstrap env) are trusted for SSO matching.
+      emailVerified: !!email,
       displayName: input.displayName?.trim() || input.username,
       passwordHash: input.password ? await this.auth.hashPassword(input.password) : null,
       isAdmin: input.isAdmin,
@@ -169,6 +172,7 @@ export class UsersService implements OnApplicationBootstrap {
     if (input.isAdmin !== undefined) patch.isAdmin = input.isAdmin;
     if (input.email !== undefined) {
       patch.email = input.email?.toLowerCase() ?? null;
+      patch.emailVerified = !!patch.email;
       await this.assertEmailFree(patch.email, id);
     }
     const { db, t } = this.database;
@@ -213,6 +217,25 @@ export class UsersService implements OnApplicationBootstrap {
     if (row) throw new ConflictException('That email is already in use.');
   }
 
+  /** Self-service: display name and email. A self-entered email is unverified, so SSO ignores it. */
+  async updateProfile(user: UserRow, input: { displayName?: string; email?: string | null }): Promise<Me> {
+    const patch: Partial<UserRow> = {};
+    if (input.displayName !== undefined) patch.displayName = input.displayName || user.username;
+    if (input.email !== undefined) {
+      const email = input.email?.toLowerCase() ?? null;
+      if (email !== user.email) {
+        await this.assertEmailFree(email, user.id);
+        patch.email = email;
+        patch.emailVerified = false;
+      }
+    }
+    if (Object.keys(patch).length) {
+      const { db, t } = this.database;
+      await db.update(t.users).set(patch).where(eq(t.users.id, user.id));
+    }
+    return toMe({ ...user, ...patch });
+  }
+
   async changePassword(user: UserRow, current: string | undefined, next: string, sessionId?: string): Promise<void> {
     if (user.passwordHash && !(await this.auth.verifyPassword(user.passwordHash, current ?? ''))) {
       throw new BadRequestException('Your current password is wrong.');
@@ -237,7 +260,11 @@ export class UsersService implements OnApplicationBootstrap {
       .limit(1);
     if (link) return link.user;
     if (!claims.email) return null;
-    const [user] = await db.select().from(t.users).where(eq(t.users.email, claims.email)).limit(1);
+    const [user] = await db
+      .select()
+      .from(t.users)
+      .where(and(eq(t.users.email, claims.email), eq(t.users.emailVerified, true)))
+      .limit(1);
     if (!user) return null;
     await db
       .insert(t.oidcIdentities)
