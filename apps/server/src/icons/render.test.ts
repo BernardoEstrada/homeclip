@@ -15,9 +15,9 @@ describe('analyzeIcon', () => {
     expect(a).toMatchObject({ transparent: false, background: '#ff0000', padding: 0 });
   });
 
-  it('transparent logos: white background and 12% padding', async () => {
+  it('transparent logos: white background and 10% padding', async () => {
     const a = await analyzeIcon(await testPng({ transparentMargin: 30 }));
-    expect(a).toMatchObject({ transparent: true, background: '#ffffff', padding: 0.12 });
+    expect(a).toMatchObject({ transparent: true, background: '#ffffff', padding: 0.1 });
   });
 
   it('rejects non-PNG and tiny images', async () => {

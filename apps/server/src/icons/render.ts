@@ -29,7 +29,7 @@ export interface IconAnalysis {
   transparent: boolean;
   /** Suggested background: the dominant edge colour of opaque images, white otherwise. */
   background: string;
-  /** Suggested padding: 0 for full-bleed images, 12% for transparent logos. */
+  /** Suggested padding: 0 for full-bleed images, 10% for transparent logos (Progressier's default: logo inside the 80% safe zone). */
   padding: number;
 }
 
@@ -70,7 +70,7 @@ export async function analyzeIcon(input: Buffer): Promise<IconAnalysis> {
     const [top] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     background = toHex(top![0].split(',').map(Number));
   }
-  return { width: meta.width, height: meta.height, transparent, background, padding: transparent ? 0.12 : 0 };
+  return { width: meta.width, height: meta.height, transparent, background, padding: transparent ? 0.1 : 0 };
 }
 
 function toHex(rgb: number[]): string {

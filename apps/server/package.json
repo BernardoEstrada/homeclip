@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc-watch -p tsconfig.build.json --preserveWatchOutput --onSuccess \"node --env-file-if-exists=../../.env dist/main.js\"",
+    "dev:host": "yarn dev",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

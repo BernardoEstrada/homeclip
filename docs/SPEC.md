@@ -46,7 +46,7 @@ Replaces: an iOS Shortcut that templated a plist and opened it as a `data:` URL.
 - Upload through the web UI only. PNG only, max 5 MB.
 - Modelled on Progressier's maskable icon editor: the original upload is kept, and the admin edits
   - **background** — solid colour (default: sampled from the image edges when opaque, white when the edges are transparent),
-  - **padding** — inset on each side, 0–40 % (default 0 for opaque images, 12 % for transparent ones),
+  - **padding** — inset on each side, 0–40 % (default 0 for opaque images, 10 % for transparent ones — the logo fills the 80 % safe zone, as in Progressier),
   - with a live preview in launcher shapes (iOS, circle, squircle, rounded, teardrop, square) and an optional safe-zone overlay (centre circle, 80 % diameter).
 - The server renders the final icon with sharp: 512×512 canvas filled with the background, original scaled to fit ("contain") inside the padded box, PNG. Same geometry as the client preview.
 - Stored under `DATA_DIR/icons/` as `<sha256>.png` (original) + rendered PNG; unreferenced files are garbage-collected. Editing background/padding re-renders without re-uploading.

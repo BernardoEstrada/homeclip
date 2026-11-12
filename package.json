@@ -14,6 +14,7 @@
   "scripts": {
     "build": "yarn workspace @homeclip/shared build && yarn workspace @homeclip/web build && yarn workspace @homeclip/server build",
     "dev": "yarn workspace @homeclip/shared build && yarn workspaces foreach -Apiv --include '@homeclip/{server,web}' run dev",
+    "dev:host": "yarn workspace @homeclip/shared build && yarn workspaces foreach -Apiv --include '@homeclip/{server,web}' run dev:host",
     "start": "yarn workspace @homeclip/server start",
     "lint": "eslint .",
     "typecheck": "yarn workspace @homeclip/shared build && yarn workspaces foreach -Av --exclude homeclip run typecheck",
