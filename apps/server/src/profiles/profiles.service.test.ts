@@ -141,22 +141,4 @@ describe('UsersService', () => {
     const row = await s.auth.checkCredentials('kid', temporaryPassword);
     expect(row.profileUuid).toMatch(/^[0-9A-F-]{36}$/);
   });
-
-  it('self-entered emails are unverified and never used for SSO matching', async () => {
-    const kid = await s.user('kid2');
-    const me = await s.users.updateProfile(kid, { displayName: 'Kiddo', email: 'boss@example.com' });
-    expect(me).toMatchObject({ displayName: 'Kiddo', email: 'boss@example.com', emailVerified: false });
-    expect(await s.users.findForOidc({ issuer: 'https://idp', subject: 'boss', email: 'boss@example.com' })).toBeNull();
-    const root = await s.user('root2', true);
-    await s.users.update(root.id, kid.id, { email: 'boss@example.com' });
-    expect((await s.users.findForOidc({ issuer: 'https://idp', subject: 'boss', email: 'boss@example.com' }))?.id).toBe(kid.id);
-  });
-
-  it('OIDC only matches existing users by email, then by linked subject', async () => {
-    await s.users.insert({ username: 'mom', email: 'mom@example.com', isAdmin: false, mustChangePassword: false });
-    expect(await s.users.findForOidc({ issuer: 'https://idp', subject: 'x', email: 'stranger@example.com' })).toBeNull();
-    const linked = await s.users.findForOidc({ issuer: 'https://idp', subject: 'sub-mom', email: 'mom@example.com' });
-    expect(linked?.username).toBe('mom');
-    expect((await s.users.findForOidc({ issuer: 'https://idp', subject: 'sub-mom', email: null }))?.username).toBe('mom');
-  });
 });

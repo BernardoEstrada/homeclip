@@ -21,14 +21,17 @@ Replaces: an iOS Shortcut that templated a plist and opened it as a `data:` URL.
 
 ### 2.1 Accounts
 - Fields: `username` (unique), `displayName`, `email` (optional, unique), `passwordHash` (optional), `isAdmin`, `mustChangePassword`, `profileUuid` (generated once), timestamps.
-- Admin-created only. Admin sets a temporary password → user must change it on first sign-in.
+- Created by an admin, or by the first OIDC sign-in (§2.2). Admin sets a temporary password → user must change it on first password sign-in.
 - Multiple admins allowed (`isAdmin` flag). The last admin cannot be demoted or deleted.
 - Admin can reset any user's password (sets a new temporary password).
 - Bootstrap: on first start, if no users exist, create admin from `ADMIN_USERNAME` / `ADMIN_PASSWORD` (or `ADMIN_PASSWORD__FILE`).
 
 ### 2.2 OIDC (optional, env-configured)
 - Enabled when `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` are set (e.g. VoidAuth).
-- Sign-in matches an **existing** user by verified email. No auto-creation; unknown emails get a "no account" error.
+- The account is found by linked OIDC subject, then by email (verified by the provider **and** trusted in Homeclip). Otherwise a new one is created: no password, not an admin, username from `preferred_username` (or the email), made unique with `-2`, `-3`….
+- An email that already belongs to another account but isn't verified on both sides is left off the new account, and a warning is logged.
+- A pending temporary password doesn't block a session started by OIDC (`sessions.via_oidc`). It still applies to password sign-ins.
+- **Groups:** at each sign-in, the `groups` claim is matched to groups by slug (`groupSlug`, "Media Users" = `media-users`). Matching groups are joined, and memberships that came from OIDC (`group_members.via_oidc`) are removed when they no longer match. Admin-made memberships are never touched. No `groups` claim → no change. Groups are never created, and OIDC never grants admin rights.
 
 ### 2.3 Sessions
 - Cookie sessions (httpOnly, SameSite=Lax, Secure when HTTPS), stored hashed in DB, sliding expiry.
@@ -64,7 +67,7 @@ A clip can name a native App Store app that does the job better (e.g. Streamyfin
 ## 4. Bundles & groups
 - Bundle: `name`, `slug`, `description`, ordered list of clips. A clip can be in many bundles.
 - "All" is virtual, always shown, not editable.
-- Group: `name`, members (many-to-many with users). A user can be in several groups. Admin-managed only.
+- Group: `name`, members (many-to-many with users). A user can be in several groups. Managed by admins, plus members joined from OIDC groups (§2.2).
 - Deleting a bundle/group removes its memberships and grants; clips and users are untouched.
 
 ## 5. Permissions (visibility)
@@ -156,3 +159,4 @@ Out of scope: MCP, API tokens, plugin, profile signing, Fleet/MDM push (incl. in
 12. **Theme picker** (added later): `/settings` uses the design system's new `ThemePicker` (0.8.x) instead of only a light/dark toggle.
 13. **Profile preview for users** (added later): the home page's install bar has a preview button. The admin Users list has a preview button on each row.
 14. **Startup check** (v0.1.1): before Nest starts, the server checks that `DATA_DIR` can be created and written (a probe file). If not, it exits with a message naming the uid:gid and the `chown` fix, instead of SQLite's `ConnectionFailed(... 14)`.
+15. **SSO accounts and groups** (added later, at the user's request): OIDC used to match existing users only. Now it creates accounts, ignores pending temporary passwords, and syncs matching groups (§2.2). `OIDC_SCOPES` now defaults to include `groups`. If the provider's userinfo call fails, sign-in fails too, since continuing without an email could create a duplicate account.

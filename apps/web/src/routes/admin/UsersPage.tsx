@@ -132,7 +132,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
         {error && <Alert variant="error" className="mb-3">{error}</Alert>}
         <Input label="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} required autoCapitalize="none" className="w-full" />
         <Input label="Display name" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className="w-full" />
-        <Input label="Email (for SSO)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full" hint="SSO sign-in matches users by verified email." />
+        <Input label="Email (for SSO)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full" hint="Their SSO sign-in uses this account when the verified email matches; otherwise it creates a new one." />
         <Toggle className="mt-3" label="Admin" checked={form.isAdmin} onChange={(e) => setForm({ ...form, isAdmin: e.target.checked })} />
         {!!groups.data?.length && (
           <Section title="Groups">
@@ -259,7 +259,7 @@ function EditUserModal({ user, onClose, onPassword }: { user: AdminUser; onClose
           onClose();
         }}
       >
-        Their account and selection are removed. Clips already on their devices stay until they remove the profile.
+        Their account and selection are removed. If they can still sign in with SSO, that creates a new, empty account. Clips already on their devices stay until they remove the profile.
       </ConfirmModal>
       <ConfirmModal
         open={confirm === 'reset'}

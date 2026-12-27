@@ -1,13 +1,13 @@
 import { Alert, Button, ChipGroup, Input, Loading, Modal, useToast } from '@bernardoestrada/design-system';
 import { Pencil, Plus } from '@bernardoestrada/design-system/icons';
-import type { GroupView, SubjectGrants } from '@homeclip/shared';
+import { groupSlug, type GroupView, type SubjectGrants } from '@homeclip/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { Avatar } from '../../components/Layout';
 import { api, errorText } from '../../lib/api';
 import { plural } from '../../lib/format';
-import { useGroups, useSubjectGrants, useUsers } from '../../lib/queries';
+import { useGroups, useMeta, useSubjectGrants, useUsers } from '../../lib/queries';
 import { EmptyState, PageHeader, Section, sameSet } from './common';
 import { GrantPicker } from './grants';
 
@@ -68,6 +68,7 @@ function GroupModal({ group, onClose }: { group: GroupView | null; onClose: () =
   const qc = useQueryClient();
   const { toast } = useToast();
   const users = useUsers();
+  const meta = useMeta();
   const grants = useSubjectGrants('groups', group?.id ?? null);
   const [name, setName] = useState(group?.name ?? '');
   const [userIds, setUserIds] = useState(group?.userIds ?? []);
@@ -79,6 +80,9 @@ function GroupModal({ group, onClose }: { group: GroupView | null; onClose: () =
   useEffect(() => {
     if (grants.data && !granted) setGranted(grants.data);
   }, [grants.data, granted]);
+
+  const slug = groupSlug(name);
+  const ssoHint = meta.data?.oidc.enabled && slug ? `Members of the ${meta.data.oidc.label} group "${slug}" join when they sign in.` : undefined;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -127,7 +131,7 @@ function GroupModal({ group, onClose }: { group: GroupView | null; onClose: () =
     >
       <form id="group-form" onSubmit={(e) => void submit(e)}>
         {error && <Alert variant="error" className="mb-3">{error}</Alert>}
-        <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} className="w-full" />
+        <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} className="w-full" hint={ssoHint} />
         <Section title="Members">
           {users.data?.length ? (
             <ChipGroup aria-label="Members" variant="secondary" options={users.data.map((u) => ({ value: u.id, label: u.displayName }))} value={userIds} onChange={setUserIds} />

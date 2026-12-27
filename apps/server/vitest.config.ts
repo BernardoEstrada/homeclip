@@ -8,5 +8,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     environment: 'node',
     testTimeout: 20_000,
+    // On Postgres every test file truncates and uses the same database, so they can't overlap.
+    fileParallelism: !process.env.TEST_DATABASE_URL,
   },
 });

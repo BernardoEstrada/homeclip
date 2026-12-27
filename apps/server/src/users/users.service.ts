@@ -7,9 +7,9 @@ import {
   NotFoundException,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
-import type { AdminUser, Me, TempPasswordResult } from '@homeclip/shared';
+import { type AdminUser, groupSlug, type Me, type TempPasswordResult } from '@homeclip/shared';
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import { GrantsService } from '../access/grants.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import { newId, randomPassword } from '../common/crypto.js';
@@ -25,7 +25,20 @@ export const toMe = (u: UserRow): Me => ({
   emailVerified: u.emailVerified,
   isAdmin: u.isAdmin,
   mustChangePassword: u.mustChangePassword,
+  hasPassword: !!u.passwordHash,
 });
+
+/** What the OIDC provider says about the person signing in. */
+export interface OidcIdentity {
+  issuer: string;
+  subject: string;
+  email: string | null;
+  emailVerified: boolean;
+  username: string | null;
+  displayName: string | null;
+  /** Null when the provider sent no groups claim, e.g. the `groups` scope isn't requested. */
+  groups: string[] | null;
+}
 
 @Injectable()
 export class UsersService implements OnApplicationBootstrap {
@@ -80,6 +93,8 @@ export class UsersService implements OnApplicationBootstrap {
     password?: string | null;
     mustChangePassword: boolean;
     groupIds?: string[];
+    /** Links the new account to this OIDC identity. */
+    oidc?: { issuer: string; subject: string; emailVerified: boolean };
   }): Promise<UserRow> {
     const { db, t } = this.database;
     const email = input.email?.toLowerCase() ?? null;
@@ -94,7 +109,7 @@ export class UsersService implements OnApplicationBootstrap {
       username: input.username,
       email,
       // Emails set by an admin (or the bootstrap env) are trusted for SSO matching.
-      emailVerified: !!email,
+      emailVerified: !!email && (input.oidc?.emailVerified ?? true),
       displayName: input.displayName?.trim() || input.username,
       passwordHash: input.password ? await this.auth.hashPassword(input.password) : null,
       isAdmin: input.isAdmin,
@@ -103,7 +118,13 @@ export class UsersService implements OnApplicationBootstrap {
       createdAt: new Date(),
       lastLoginAt: null,
     };
-    await db.insert(t.users).values(user);
+    await db.transaction(async (tx) => {
+      await tx.insert(t.users).values(user);
+      if (input.oidc) {
+        const { issuer, subject } = input.oidc;
+        await tx.insert(t.oidcIdentities).values({ id: newId(), userId: user.id, issuer, subject, createdAt: new Date() });
+      }
+    });
     if (input.groupIds?.length) await this.setGroups(user.id, input.groupIds);
     return user;
   }
@@ -119,7 +140,6 @@ export class UsersService implements OnApplicationBootstrap {
     return rows.map((u) => ({
       ...toMe(u),
       groupIds: members.filter((m) => m.userId === u.id).map((m) => m.groupId),
-      hasPassword: !!u.passwordHash,
       createdAt: u.createdAt.toISOString(),
       lastLoginAt: iso(u.lastLoginAt),
       lastInstallAt: iso(installs.get(u.id)),
@@ -196,8 +216,9 @@ export class UsersService implements OnApplicationBootstrap {
       ? (await db.select({ id: t.groups.id }).from(t.groups).where(inArray(t.groups.id, groupIds))).map((r) => r.id)
       : [];
     await db.transaction(async (tx) => {
-      await tx.delete(t.groupMembers).where(eq(t.groupMembers.userId, userId));
-      if (valid.length) await tx.insert(t.groupMembers).values([...new Set(valid)].map((groupId) => ({ groupId, userId })));
+      // Only touch what changed, so memberships that came from OIDC stay marked as such.
+      await tx.delete(t.groupMembers).where(and(eq(t.groupMembers.userId, userId), notInArray(t.groupMembers.groupId, valid)));
+      if (valid.length) await tx.insert(t.groupMembers).values(valid.map((groupId) => ({ groupId, userId }))).onConflictDoNothing();
     });
   }
 
@@ -249,27 +270,99 @@ export class UsersService implements OnApplicationBootstrap {
     await this.auth.revokeAllSessions(user.id, sessionId);
   }
 
-  /** Finds the user for an OIDC identity: by linked subject, else by verified email (then links it). */
-  async findForOidc(claims: { issuer: string; subject: string; email: string | null }): Promise<UserRow | null> {
+  /**
+   * The account for an OIDC identity: by linked subject, else by verified email (then links it),
+   * else a new one. Also brings the user's group memberships in line with their OIDC groups.
+   */
+  async signInWithOidc(identity: OidcIdentity): Promise<UserRow> {
+    const user = (await this.findLinked(identity)) ?? (await this.linkByEmail(identity)) ?? (await this.createFromOidc(identity));
+    if (identity.groups) await this.syncOidcGroups(user.id, identity.groups);
+    return user;
+  }
+
+  private async findLinked({ issuer, subject }: OidcIdentity): Promise<UserRow | null> {
     const { db, t } = this.database;
     const [link] = await db
       .select({ user: t.users })
       .from(t.oidcIdentities)
       .innerJoin(t.users, eq(t.users.id, t.oidcIdentities.userId))
-      .where(and(eq(t.oidcIdentities.issuer, claims.issuer), eq(t.oidcIdentities.subject, claims.subject)))
+      .where(and(eq(t.oidcIdentities.issuer, issuer), eq(t.oidcIdentities.subject, subject)))
       .limit(1);
-    if (link) return link.user;
-    if (!claims.email) return null;
+    return link?.user ?? null;
+  }
+
+  /** Both sides must vouch for the email; otherwise anyone could take over an account by typing its address. */
+  private async linkByEmail({ issuer, subject, email, emailVerified }: OidcIdentity): Promise<UserRow | null> {
+    if (!email || !emailVerified) return null;
+    const { db, t } = this.database;
     const [user] = await db
       .select()
       .from(t.users)
-      .where(and(eq(t.users.email, claims.email), eq(t.users.emailVerified, true)))
+      .where(and(eq(t.users.email, email), eq(t.users.emailVerified, true)))
       .limit(1);
     if (!user) return null;
     await db
       .insert(t.oidcIdentities)
-      .values({ id: newId(), userId: user.id, issuer: claims.issuer, subject: claims.subject, createdAt: new Date() })
+      .values({ id: newId(), userId: user.id, issuer, subject, createdAt: new Date() })
       .onConflictDoNothing();
     return user;
+  }
+
+  /** New accounts have no password and are never admins. */
+  private async createFromOidc(identity: OidcIdentity): Promise<UserRow> {
+    const { db, t } = this.database;
+    const { issuer, subject, email, emailVerified } = identity;
+    const [holder] = email ? await db.select({ username: t.users.username }).from(t.users).where(eq(t.users.email, email)).limit(1) : [];
+    const username = await this.freeUsername(identity.username ?? email ?? identity.displayName ?? '');
+    const user = await this.insert({
+      username,
+      email: holder ? null : email,
+      displayName: identity.displayName?.slice(0, 80) ?? username,
+      isAdmin: false,
+      mustChangePassword: false,
+      oidc: { issuer, subject, emailVerified },
+    });
+    this.logger.log(`Created "${username}" from an OIDC sign-in`);
+    if (holder) {
+      this.logger.warn(`"${username}" was created without its email: "${holder.username}" has the same one, but it isn't verified on both sides`);
+    }
+    return user;
+  }
+
+  /** Turns a provider's username (or email) into a valid, unused one: "Ana López" → "ana-lopez", then "ana-lopez-2". */
+  private async freeUsername(wanted: string): Promise<string> {
+    const { db, t } = this.database;
+    const clean = wanted
+      .split('@')[0]!
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+      .slice(0, 32);
+    const base = clean.length >= 2 ? clean : 'user';
+    for (let n = 1; ; n++) {
+      const suffix = n === 1 ? '' : `-${n}`;
+      const candidate = base.slice(0, 32 - suffix.length) + suffix;
+      const [taken] = await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.username, candidate)).limit(1);
+      if (!taken) return candidate;
+    }
+  }
+
+  /** Joins the groups whose slug matches an OIDC group and leaves those that no longer do. Admin-made memberships stay. */
+  private async syncOidcGroups(userId: string, oidcGroups: string[]): Promise<void> {
+    const { db, t } = this.database;
+    const slugs = new Set(oidcGroups.map(groupSlug));
+    slugs.delete(null);
+    const groups = await db.select({ id: t.groups.id, name: t.groups.name }).from(t.groups);
+    const matched = groups.filter((g) => slugs.has(groupSlug(g.name))).map((g) => g.id);
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(t.groupMembers)
+        .where(and(eq(t.groupMembers.userId, userId), eq(t.groupMembers.viaOidc, true), notInArray(t.groupMembers.groupId, matched)));
+      if (matched.length) {
+        await tx.insert(t.groupMembers).values(matched.map((groupId) => ({ groupId, userId, viaOidc: true }))).onConflictDoNothing();
+      }
+    });
   }
 }

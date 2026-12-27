@@ -44,7 +44,7 @@ export const envSchema = z
     OIDC_ISSUER: url.optional(),
     OIDC_CLIENT_ID: z.string().optional(),
     OIDC_CLIENT_SECRET: z.string().optional(),
-    OIDC_SCOPES: z.string().default('openid profile email'),
+    OIDC_SCOPES: z.string().default('openid profile email groups'),
     OIDC_BUTTON_LABEL: z.string().default('SSO'),
     LOG_LEVEL: z.enum(['error', 'warn', 'log', 'debug', 'verbose']).default('log'),
     CLIENT_DIR: z.string().optional(),

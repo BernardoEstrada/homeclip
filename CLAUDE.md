@@ -68,7 +68,10 @@ docker run -d --name homeclip-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=homecl
    - **Decorators:** `@Public()`, `@AdminOnly()`, `@AllowPendingPassword()`.
    - **CSRF:** every non-GET request needs the `x-homeclip-request: 1` header and a same-origin `Origin`.
    - **Public endpoints:** the only one serving data is `GET /api/profiles/:token/:file`, protected by an HMAC-signed 10-minute token (`Signer`, purpose `profile`).
-6. **Emails and SSO.** Only admin-set emails (`email_verified = true`) are used for OIDC matching. Self-entered emails are unverified. OIDC never creates accounts.
+6. **Emails and SSO.** (SPEC §2.2)
+   - **Matching:** an OIDC sign-in only takes over an existing account when the email is verified by the provider and trusted here (`email_verified = true`: set by an admin or verified by the provider). Self-entered emails are unverified.
+   - **Accounts:** anyone else gets a new account, never an admin.
+   - **Groups:** OIDC groups join groups with the same slug. Only `group_members.via_oidc` rows may be removed by the sync, so write memberships as diffs, never delete-all and re-insert.
 7. **The icon editor matches Progressier's maskable icon editor.**
    - **Preview:** a solid background, with the original fit ("contain") inside `padding` on every side, rendered to 512×512 RGBA.
    - **Same geometry on both sides:** the server (`icons/render.ts`) and the client preview (design-system `MaskableIcon`) must stay identical.

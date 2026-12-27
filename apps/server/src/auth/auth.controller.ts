@@ -88,7 +88,7 @@ export class AuthController {
     res.clearCookie(OIDC_COOKIE, { path: '/api/auth/oidc' });
     try {
       const { user, next } = await this.oidc.finish(req.originalUrl, req.cookies?.[OIDC_COOKIE] as string | undefined);
-      await this.auth.startSession(user, req, res);
+      await this.auth.startSession(user, req, res, true);
       res.redirect(safeNext(next));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign-in failed.';

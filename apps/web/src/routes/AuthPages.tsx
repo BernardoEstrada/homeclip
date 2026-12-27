@@ -82,7 +82,9 @@ export function LoginPage() {
           </a>
         </>
       )}
-      <p className="text-center text-xs opacity-60">Accounts are created by an admin.</p>
+      <p className="text-center text-xs opacity-60">
+        {meta.data?.oidc.enabled ? `New here? Sign in with ${meta.data.oidc.label} to get an account.` : 'Accounts are created by an admin.'}
+      </p>
     </AuthShell>
   );
 }
@@ -100,6 +102,7 @@ export function ChangePasswordPage() {
   if (me.isLoading) return null;
   if (!me.data) return <Navigate to="/login" replace />;
   const forced = me.data.mustChangePassword;
+  const { hasPassword } = me.data;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -122,12 +125,14 @@ export function ChangePasswordPage() {
 
   return (
     <AuthShell
-      title={forced ? 'Choose your password' : 'Change password'}
+      title={forced ? 'Choose your password' : hasPassword ? 'Change password' : 'Set a password'}
       subtitle={forced ? 'You signed in with a temporary password. Pick your own to continue.' : undefined}
     >
       {error && <Alert variant="error">{error}</Alert>}
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-1">
-        <Input label={forced ? 'Temporary password' : 'Current password'} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" className="w-full" />
+        {hasPassword && (
+          <Input label={forced ? 'Temporary password' : 'Current password'} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" className="w-full" />
+        )}
         <Input label="New password" type="password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} autoComplete="new-password" hint="At least 8 characters." className="w-full" />
         <Input label="Repeat new password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" className="w-full" />
         <Button type="submit" loading={busy} className="mt-3 w-full">

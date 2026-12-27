@@ -8,7 +8,7 @@ export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   username: text('username').notNull().unique(),
   email: text('email').unique(),
-  /** Set by an admin (trusted for SSO matching) vs. self-entered (not trusted). Existing rows were admin-set. */
+  /** Set by an admin or verified by the OIDC provider (trusted for SSO matching) vs. self-entered (not trusted). */
   emailVerified: bool('email_verified').notNull().default(true),
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash'),
@@ -42,6 +42,8 @@ export const sessions = sqliteTable(
     lastSeenAt: ts('last_seen_at').notNull(),
     userAgent: text('user_agent'),
     ip: text('ip'),
+    /** Started by SSO: a pending temporary password doesn't block this session. */
+    viaOidc: bool('via_oidc').notNull().default(false),
   },
   (t) => [index('sessions_user').on(t.userId)],
 );
@@ -57,6 +59,8 @@ export const groupMembers = sqliteTable(
   {
     groupId: text('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
     userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    /** Added from the user's OIDC groups (removed when they leave that group) vs. by an admin (never touched by SSO). */
+    viaOidc: bool('via_oidc').notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index('group_members_user').on(t.userId)],
 );

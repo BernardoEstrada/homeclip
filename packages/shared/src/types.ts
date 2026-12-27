@@ -9,15 +9,16 @@ export interface Me {
   username: string;
   displayName: string;
   email: string | null;
-  /** False when the user typed the email themselves; only verified emails are used for SSO. */
+  /** False when neither an admin nor the OIDC provider vouches for it; only verified emails are used for SSO matching. */
   emailVerified: boolean;
   isAdmin: boolean;
   mustChangePassword: boolean;
+  /** False for accounts created by SSO that never set one. */
+  hasPassword: boolean;
 }
 
 export interface AdminUser extends Me {
   groupIds: string[];
-  hasPassword: boolean;
   createdAt: string;
   lastLoginAt: string | null;
   lastInstallAt: string | null;

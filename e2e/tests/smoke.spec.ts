@@ -2,6 +2,7 @@ import { type APIRequestContext, expect, test } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
 
 const ADMIN = { login: 'admin', password: 'correct-horse-1' };
+const IDP = `http://localhost:${process.env.E2E_IDP_PORT ?? 3498}`;
 const csrf = { 'x-homeclip-request': '1' };
 
 test.describe.configure({ mode: 'serial' });
@@ -208,4 +209,40 @@ test('profile preview: users see their own, admins see anyone', async ({ page, r
   expect(raw.headers()['content-type']).toContain('application/x-apple-aspen-config');
   expect(await raw.text()).toContain('Homeclip (Ana Banana)');
   expect((await page.request.get(`/api/admin/users/${ana.id}/profile`)).status()).toBe(403);
+});
+
+test('SSO: a stranger gets an account and their matching groups', async ({ page, request }) => {
+  await login(request);
+  const clips = await (await request.get('/api/admin/clips')).json();
+  const seerr = clips.find((c: { name: string }) => c.name === 'Seerr');
+  const group = await (await request.post('/api/admin/groups', { headers: csrf, data: { name: 'Media Users', userIds: [] } })).json();
+  await request.put(`/api/admin/groups/${group.id}/grants`, { headers: csrf, data: { bundleIds: [], clipIds: [seerr.id] } });
+
+  await request.put(`${IDP}/user`, {
+    data: { sub: 'nia-1', preferred_username: 'nia', name: 'Nia', email: 'nia@example.com', email_verified: false, groups: ['media-users'] },
+  });
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Sign in with Mock' }).click();
+  await expect(page.getByRole('heading', { name: /Hi Nia/ })).toBeVisible();
+  await expect(page.getByText('1 clip selected')).toBeVisible();
+
+  // No password yet, so none is asked for.
+  await page.goto('/settings');
+  await page.getByRole('link', { name: 'Set a password' }).click();
+  await expect(page.getByLabel('Current password')).toHaveCount(0);
+  await page.getByLabel('New password', { exact: true }).fill('nia-password-1');
+  await page.getByLabel('Repeat new password').fill('nia-password-1');
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('heading', { name: /Hi Nia/ })).toBeVisible();
+});
+
+test("SSO: a temporary password the user never got doesn't block them", async ({ page, request }) => {
+  await login(request);
+  const created = await request.post('/api/admin/users', { headers: csrf, data: { username: 'leo', email: 'leo@example.com' } });
+  expect(created.ok()).toBeTruthy();
+  await request.put(`${IDP}/user`, { data: { sub: 'leo-1', preferred_username: 'leo', name: 'Leo', email: 'leo@example.com', email_verified: true, groups: [] } });
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Sign in with Mock' }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+  expect((await (await page.request.get('/api/auth/me')).json()).user.username).toBe('leo');
 });

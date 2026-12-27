@@ -45,7 +45,7 @@ export class AuthService {
     return user;
   }
 
-  async startSession(user: UserRow, req: Request, res: Response): Promise<void> {
+  async startSession(user: UserRow, req: Request, res: Response, viaOidc = false): Promise<void> {
     const { db, t } = this.database;
     const token = randomToken();
     const now = new Date();
@@ -57,6 +57,7 @@ export class AuthService {
       expiresAt: new Date(now.getTime() + this.config.sessionTtlMs),
       userAgent: req.get('user-agent')?.slice(0, 300) ?? null,
       ip: req.ip ?? null,
+      viaOidc,
     });
     await db.update(t.users).set({ lastLoginAt: now }).where(eq(t.users.id, user.id));
     res.cookie(SESSION_COOKIE, token, {
@@ -105,7 +106,10 @@ export class AuthService {
         .set({ lastSeenAt: now, expiresAt: new Date(now.getTime() + this.config.sessionTtlMs) })
         .where(eq(t.sessions.id, id));
     }
-    return { user: row.user, sessionId: id };
+    // The provider vouched for this session, so a temporary password nobody told the user about
+    // must not lock them out. It still has to be changed when it's used to sign in.
+    const mustChangePassword = row.user.mustChangePassword && !row.session.viaOidc;
+    return { user: { ...row.user, mustChangePassword }, sessionId: id };
   }
 
   async purgeExpired(): Promise<void> {

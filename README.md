@@ -75,7 +75,15 @@ Every variable is listed with its default in [`.env.example`](.env.example). Any
 | `DATABASE_URL` | Set to a `postgres://` URL to use Postgres instead of SQLite. |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | First admin, created when there are no users. |
 | `TRUST_PROXY` | `true` behind Traefik or Caddy, so login rate limits see real client IPs. |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Single sign-on, e.g. VoidAuth. Redirect URI: `$PUBLIC_URL/api/auth/oidc/callback`. **Only existing users** can sign in this way, matched by verified email, so set the email on each user. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Single sign-on, e.g. VoidAuth. Redirect URI: `$PUBLIC_URL/api/auth/oidc/callback`. Everyone the provider lets in gets an account (see below). |
+| `OIDC_SCOPES` | Default `openid profile email groups`. Drop `groups` if your provider rejects it. |
+
+### Single sign-on
+
+- **Accounts:** the first SSO sign-in creates an account without a password. To limit who gets in, restrict the app in your provider. New accounts see nothing until a clip or bundle is shared with them, and are never admins.
+- **Existing users:** set the same email on the user in Homeclip and make sure it's **verified in the provider**. Otherwise they get a second, separate account.
+- **Temporary passwords** don't get in the way: SSO sign-ins skip the "choose your password" step.
+- **Groups:** OIDC groups are matched to Homeclip groups by slug, so `media-users` joins "Media Users". Memberships are updated at each sign-in: leaving the OIDC group removes them, and members an admin added by hand stay. Groups are not created automatically.
 
 ### Data folder permissions
 

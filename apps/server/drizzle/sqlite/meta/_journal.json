@@ -15,6 +15,13 @@
       "when": 1794442745070,
       "tag": "0001_damp_doctor_spectrum",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798400431647,
+      "tag": "0002_cool_dark_phoenix",
+      "breakpoints": true
     }
   ]
 }

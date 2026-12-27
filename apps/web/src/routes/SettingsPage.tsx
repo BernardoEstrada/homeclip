@@ -75,7 +75,7 @@ export function SettingsPage() {
       <Card title="Password">
         <div>
           <Link to="/change-password" className="btn btn-outline btn-sm">
-            <KeyRound className="size-4" /> Change password
+            <KeyRound className="size-4" /> {me.data.hasPassword ? 'Change password' : 'Set a password'}
           </Link>
         </div>
       </Card>

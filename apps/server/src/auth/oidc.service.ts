@@ -3,7 +3,7 @@ import * as client from 'openid-client';
 import { Signer } from '../common/crypto.js';
 import type { UserRow } from '../common/http.js';
 import { type AppConfig, CONFIG } from '../config/config.js';
-import { UsersService } from '../users/users.service.js';
+import { type OidcIdentity, UsersService } from '../users/users.service.js';
 
 export const OIDC_COOKIE = 'homeclip_oidc';
 const FLOW_TTL_MS = 10 * 60_000;
@@ -15,7 +15,7 @@ interface FlowState extends Record<string, unknown> {
   next: string;
 }
 
-/** OIDC sign-in. Never creates accounts: the identity must match an existing user (SPEC §2.2). */
+/** OIDC sign-in. Everyone the provider lets through gets an account (SPEC §2.2). */
 @Injectable()
 export class OidcService {
   private readonly logger = new Logger(OidcService.name);
@@ -85,22 +85,35 @@ export class OidcService {
     const idClaims = tokens.claims();
     if (!idClaims) throw new ForbiddenException('The provider did not return an ID token.');
     let claims: Record<string, unknown> = { ...idClaims };
-    try {
-      const info = await client.fetchUserInfo(cfg, tokens.access_token, idClaims.sub);
-      claims = { ...info, ...claims };
-    } catch {
-      // Userinfo is optional; the ID token claims are enough.
+    if (cfg.serverMetadata().userinfo_endpoint) {
+      try {
+        const info = await client.fetchUserInfo(cfg, tokens.access_token, idClaims.sub);
+        claims = { ...info, ...claims };
+      } catch (err) {
+        // Many providers only send email and groups here. Going on without them could create a
+        // duplicate account for someone who already has one.
+        this.logger.error(`OIDC userinfo failed: ${(err as Error).message}`);
+        throw new ServiceUnavailableException("Couldn't read your details from the sign-in provider. Please try again.");
+      }
     }
-    const email = typeof claims.email === 'string' ? claims.email.toLowerCase() : null;
-    const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
-    const user = await this.users.findForOidc({
-      issuer: this.config.oidc!.issuer,
-      subject: idClaims.sub,
-      email: emailVerified ? email : null,
-    });
-    if (!user) throw new ForbiddenException('There is no account for this sign-in. Ask an admin to add your email.');
+    const user = await this.users.signInWithOidc(toIdentity(this.config.oidc!.issuer, idClaims.sub, claims));
     return { user, next: flow.next };
   }
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+export function toIdentity(issuer: string, subject: string, claims: Record<string, unknown>): OidcIdentity {
+  const { groups } = claims;
+  return {
+    issuer,
+    subject,
+    email: text(claims.email)?.toLowerCase() ?? null,
+    emailVerified: claims.email_verified === true || claims.email_verified === 'true',
+    username: text(claims.preferred_username),
+    displayName: text(claims.name),
+    groups: Array.isArray(groups) ? groups.filter((g): g is string => typeof g === 'string') : typeof groups === 'string' ? [groups] : null,
+  };
 }
 
 /** Only same-site relative paths are allowed as post-login destinations. */

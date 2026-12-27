@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { GroupView } from '@homeclip/shared';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { GrantsService } from '../access/grants.service.js';
 import { newId } from '../common/crypto.js';
 import { DATABASE, type Database } from '../db/database.js';
@@ -60,8 +60,9 @@ export class GroupsService {
       ? (await db.select({ id: t.users.id }).from(t.users).where(inArray(t.users.id, userIds))).map((r) => r.id)
       : [];
     await db.transaction(async (tx) => {
-      await tx.delete(t.groupMembers).where(eq(t.groupMembers.groupId, groupId));
-      if (valid.length) await tx.insert(t.groupMembers).values([...new Set(valid)].map((userId) => ({ groupId, userId })));
+      // Only touch what changed, so memberships that came from OIDC stay marked as such.
+      await tx.delete(t.groupMembers).where(and(eq(t.groupMembers.groupId, groupId), notInArray(t.groupMembers.userId, valid)));
+      if (valid.length) await tx.insert(t.groupMembers).values(valid.map((userId) => ({ groupId, userId }))).onConflictDoNothing();
     });
   }
 
